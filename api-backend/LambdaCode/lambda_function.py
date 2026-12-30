@@ -1,6 +1,5 @@
 import cognitojwt
 from cognitojwt.exceptions import CognitoJWTException
-from jose.exceptions import JWTError
 import boto3
 from dynamodb_json import json_util
 import os
@@ -18,6 +17,7 @@ DDB_ROLES_TABLE = os.environ['DDB_ROLES_TABLE']
 DEFAULT_CALL_LIMIT = os.environ['DEFAULT_CALL_LIMIT']
 ROLE_ATTRIBUTE = os.environ['ROLE_ATTRIBUTE']
 USERNAME = os.environ['USERNAME']
+IDP_NAME = os.environ['IDP_NAME']
 ddb = None
 time = datetime.time(23, 59)
 reset_date = str(int(datetime.datetime.combine(datetime.date.today(), time).timestamp()))
@@ -38,11 +38,19 @@ def lambda_handler(event, context):
             REGION,
             USERPOOL_ID,
             app_client_id=APP_CLIENT_ID,
-            testmode=False  # Disable token expiration check for testing purposes
+            testmode=False,  # Set to True to skip the token expiration check when testing
+            token_use='id'
         )
 
-        username = verified_claims[USERNAME]
-        role = verified_claims[ROLE_ATTRIBUTE]
+        # Accept only users who signed in through the configured OIDC IdP. The role
+        # attribute is trusted because that IdP sets it at each sign-in and users
+        # cannot write it (see the user pool client).
+        if not isFederatedThroughIdp(verified_claims):
+            return deniedResponse('null', 'Deny', methodArn, 'The user did not sign in through the configured identity provider')
+        username = verified_claims.get(USERNAME)
+        role = verified_claims.get(ROLE_ATTRIBUTE)
+        if not username or not role:
+            return deniedResponse('null', 'Deny', methodArn, 'The token has no username or role')
         response = ddb.get_item(TableName=DDB_USAGE_TABLE, Key={'PrincipalId': {'S': username}})
 
         if 'Item' not in response:
@@ -64,8 +72,13 @@ def lambda_handler(event, context):
         return checkRolePermissions(role, path, ddb, DDB_ROLES_TABLE, username, methodArn)
     except CognitoJWTException as e:
         return deniedResponse('null', 'Deny', methodArn, str(e))
-    except JWTError as e:
-        return deniedResponse('null', 'Deny', methodArn, str(e))
+
+
+def isFederatedThroughIdp(claims):
+    identities = claims.get('identities')
+    if not isinstance(identities, list):
+        return False
+    return any(isinstance(i, dict) and i.get('providerName') == IDP_NAME for i in identities)
 
 
 def allowedResponse(principalId, effect, methodArn):
@@ -112,8 +125,8 @@ def returnPath(methodArn):
 
 
 def checkRolePermissions(role, path, ddb, DDB_ROLES_TABLE, principalId, methodArn):
-    roles = ddb.get_item(TableName=DDB_ROLES_TABLE, Key={'Resource': {'S': path}})['Item']['Roles']['L']
-    roles = json_util.loads(roles)
+    item = ddb.get_item(TableName=DDB_ROLES_TABLE, Key={'Resource': {'S': path}}).get('Item')
+    roles = json_util.loads(item['Roles']['L']) if item and 'Roles' in item else []
     if role in roles:
         return allowedResponse(principalId, 'Allow', methodArn)
     else:

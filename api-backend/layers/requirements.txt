@@ -1,2 +1,2 @@
-cognitojwt[sync]
-dynamodb-json
+cognitojwt[sync]>=1.7,<2
+dynamodb-json>=1.4,<2

@@ -49,3 +49,13 @@ All deployemnts are done using makefile, following commands are available:
 
 ## Notes:
 CloudFormation stack will enable CORS for the REST API resource. It will set the value of the header  ```Access-Control-Allow-Headers``` to ```'*'``` which will allow any origin to access the resource. After deploying the frontend you may change the key value to the domain of the frontend application hosted on amplify in order to restrict access to the API resource.
+
+
+## Security: the role attribute
+The Lambda authorizer grants access based on the role attribute (`custom:${RoleAttribute}`) in the user's ID token. That attribute must only ever be set by your OIDC IdP, never by the user. The template enforces this:
+- Self sign-up is turned off (`AllowAdminCreateUserOnly: true`), so the only users are ones federated from your IdP or created by an administrator.
+- The app client has no native sign-in flows (only `ALLOW_REFRESH_TOKEN_AUTH`) and does not grant the `aws.cognito.signin.user.admin` OAuth scope. Without that scope a user's access token cannot call `UpdateUserAttributes`, so users cannot change their own attributes.
+- The role attribute stays in the client's `WriteAttributes` because Cognito needs write access to copy the IdP's value into it at each federated sign-in.
+- The authorizer only accepts ID tokens from users who signed in through the configured IdP (`identities` claim), and denies requests with no role or no matching resource entry.
+
+Do not add `aws.cognito.signin.user.admin` to the client's scopes, turn on native sign-in flows, or allow self sign-up without first moving role assignment to a store that users cannot write (for example, a DynamoDB table of user-to-role assignments that the authorizer reads).

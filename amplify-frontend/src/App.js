@@ -17,7 +17,7 @@ Amplify.configure({
     userPoolWebClientId: "<enter the applicaiton client id>",
     oauth: {
       domain: "<enter here the amazon cognito domain>",
-      scope: ["email", "openid", "aws.cognito.signin.user.admin", "profile"],
+      scope: ["email", "openid", "profile"],
       redirectSignIn: "<enter here the amplify hosted url>",
       redirectSignOut: "<enter here the amplify hosted url>",
       responseType: "code"
