@@ -171,7 +171,7 @@ Resources:
     Type: 'AWS::Serverless::Function'
     Properties:
       Handler: lambda_function.lambda_handler
-      Runtime: python3.7
+      Runtime: python3.12
       CodeUri: ./LambdaCode
       Description: 'Lambda function that serves as an authorizer with customm logic for API Gateway'
       MemorySize: 256
@@ -197,9 +197,7 @@ Resources:
       Description: Lambda Layer for CognitoJwt and dynamodb-json package
       ContentUri: ./layers/dependencies.zip
       CompatibleRuntimes:
-        - python3.6
-        - python3.8
-        - python3.7
+        - python3.12
 
 #----------------------------DynamoDb Tables-----------------------------
   DdbUsageTable:

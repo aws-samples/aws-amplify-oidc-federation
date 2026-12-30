@@ -1,6 +1,5 @@
 import cognitojwt
 from cognitojwt.exceptions import CognitoJWTException
-from jose.exceptions import JWTError
 import boto3
 from dynamodb_json import json_util
 import os
@@ -39,14 +38,13 @@ def lambda_handler(event, context):
             REGION,
             USERPOOL_ID,
             app_client_id=APP_CLIENT_ID,
-            testmode=False  # Disable token expiration check for testing purposes
+            testmode=False,  # Set to True to skip the token expiration check when testing
+            token_use='id'
         )
 
-        # Accept ID tokens only, and only for users who signed in through the
-        # configured OIDC IdP. The role attribute is trusted because that IdP sets
-        # it at each sign-in and users cannot write it (see the user pool client).
-        if verified_claims.get('token_use') != 'id':
-            return deniedResponse('null', 'Deny', methodArn, 'An ID token is required')
+        # Accept only users who signed in through the configured OIDC IdP. The role
+        # attribute is trusted because that IdP sets it at each sign-in and users
+        # cannot write it (see the user pool client).
         if not isFederatedThroughIdp(verified_claims):
             return deniedResponse('null', 'Deny', methodArn, 'The user did not sign in through the configured identity provider')
         username = verified_claims.get(USERNAME)
@@ -73,8 +71,6 @@ def lambda_handler(event, context):
             return deniedResponse(username, 'Deny', methodArn, errorMsg)
         return checkRolePermissions(role, path, ddb, DDB_ROLES_TABLE, username, methodArn)
     except CognitoJWTException as e:
-        return deniedResponse('null', 'Deny', methodArn, str(e))
-    except JWTError as e:
         return deniedResponse('null', 'Deny', methodArn, str(e))
 
 

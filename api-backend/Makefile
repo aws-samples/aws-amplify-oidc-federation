@@ -24,7 +24,7 @@ OUTPUT_TEMPLATE	:=	$(current_dir)/outputtemplate.yaml
 
 build:
 	@mkdir $(current_dir)/layers/python; \
-	pip3 install -r $(current_dir)/layers/requirements.txt -t $(current_dir)/layers/python/; \
+	pip3 install -r $(current_dir)/layers/requirements.txt -t $(current_dir)/layers/python/ --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:; \
 	cd $(current_dir)/layers; \
 	zip -r dependencies.zip python/; \
 	cd $(current_dir); \
