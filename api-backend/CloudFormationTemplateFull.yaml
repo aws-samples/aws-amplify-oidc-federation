@@ -59,6 +59,10 @@ Resources:
   CognitoUserPool:
     Type: AWS::Cognito::UserPool
     Properties:
+      # Users come only from the OIDC IdP. Turning off self sign-up stops anyone
+      # from creating a native user and setting the role attribute themselves.
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
       AliasAttributes: 
         - email
       Schema:
@@ -82,17 +86,18 @@ Resources:
       AllowedOAuthScopes:
         - email
         - openid
-        - aws.cognito.signin.user.admin
         - profile
       CallbackURLs:
         - !Ref CognitoCallBackUrl
       LogoutURLs:
         - !Ref CognitoLogOutUrl
+      # The role attribute decides what a user can reach, so users must not be able
+      # to change it. A user can only call UpdateUserAttributes with an access token
+      # that carries the aws.cognito.signin.user.admin scope. Hosted UI tokens get
+      # that scope only if it is in AllowedOAuthScopes (it is not), and native
+      # sign-in always grants it, so native sign-in flows are turned off.
+      # Sign-in goes through the OIDC IdP and the hosted UI only.
       ExplicitAuthFlows:
-        - ALLOW_ADMIN_USER_PASSWORD_AUTH
-        - ALLOW_CUSTOM_AUTH
-        - ALLOW_USER_PASSWORD_AUTH
-        - ALLOW_USER_SRP_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
       ReadAttributes:
         - "address"
@@ -115,6 +120,9 @@ Resources:
         - "updated_at"
         - "website"
         - "zoneinfo"
+      # The role attribute stays writable because Cognito needs write access to an
+      # attribute to copy the IdP's value into it at each federated sign-in. Users
+      # cannot write it themselves: see the scope and auth flow settings above.
       WriteAttributes:
         - "address"
         - "birthdate"
@@ -179,6 +187,7 @@ Resources:
           USERPOOL_ID: !Ref CognitoUserPool
           ROLE_ATTRIBUTE: !Sub "custom:${RoleAttribute}"
           USERNAME: !Ref Username
+          IDP_NAME: !Ref IdpName
       Layers:
         - !Ref Dependencies
 #-----------------------------Lambda Layers------------------------------
